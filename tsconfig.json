@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": [
+      "ES2023",
+      "WebWorker"
+    ],
+    "types": [],
+    "strict": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "allowJs": true,
+    "checkJs": false,
+    "skipLibCheck": true,
+    "tsBuildInfoFile": "./node_modules/.cache/worker.tsbuildinfo",
+    "incremental": true
+  },
+  "include": [
+    "worker/**/*.ts"
+  ]
+}
