@@ -27,24 +27,19 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
-      - name: Eerste afhankelijkheden vastleggen
-        if: github.event_name == 'push' && hashFiles('package-lock.json') == ''
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          node --input-type=module <<'JS'
-          import fs from 'node:fs'
-          const data = JSON.parse(fs.readFileSync('package-lock.json','utf8'))
-          for (const [path, entry] of Object.entries(data.packages)) {
-            if (path && !entry.resolved?.startsWith('https://registry.npmjs.org/')) throw Error('Onverwacht register')
-            console.log('npm-package ' + JSON.stringify([path, entry]))
-          }
-          JS
       - run: npm ci --no-fund --no-audit
       - run: npm test
       - run: npm run build
       - run: npx wrangler deploy --dry-run
+      - name: Statische routes en API lokaal testen in de Worker
+        run: |
+          ./node_modules/.bin/wrangler dev --local --ip 127.0.0.1 --port 8790 &
+          WORKER_PID=$!
+          trap 'kill "$WORKER_PID" 2>/dev/null || true' EXIT
+          curl --retry 20 --retry-connrefused --retry-delay 1 -fs http://127.0.0.1:8790/ -o /dev/null
+          node test/routes.worker.mjs
       - name: Productiebestanden bewaren
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ycap-production
           path: |
@@ -57,10 +52,10 @@ jobs:
       - name: Lighthouse op lokale preview
         if: success() && github.event_name == 'push'
         run: |
-          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort &
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort &
           PREVIEW_PID=$!
           trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
-          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4173/ -o /dev/null
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fs http://127.0.0.1:4173/ -o /dev/null
           for device in mobile desktop; do
             args=()
             if [ "$device" = desktop ]; then args+=(--preset=desktop); fi

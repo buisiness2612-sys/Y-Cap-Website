@@ -20,7 +20,7 @@ npm install
 npm run dev
 ```
 
-De eerste installatie genereert `package-lock.json`. Neem dit bestand na een geslaagde installatie mee in Git. Gebruik daarna `npm ci` voor reproduceerbare installaties. Bewaar geen toegangssleutels in npm-configuratie binnen dit project.
+De geteste pakketversies staan in `package-lock.json`. Gebruik `npm ci` voor een schone, reproduceerbare installatie. Bewaar geen toegangssleutels in npm-configuratie binnen dit project.
 
 ## Controles
 
@@ -41,6 +41,10 @@ npm run test:browser
 De browsertests bezoeken alle twintig routes op 320, 375, 390, 430, 768, 1024, 1440, 1920 en 2560 pixels. Ze controleren onder meer op horizontale overloop, fouten bij laden, de menuknop, de twee grafiekweergaven, formulierafhandeling en reduced motion. Gebruik daarnaast Lighthouse op de productiebuild voor desktop en mobiel. Controleer focusvolgorde, tekstvergroting en een echte iOS- en Android-browser. Streef naar 90 of hoger per categorie.
 
 De Vite-servers tonen het formulier in testmodus. Gebruik na de build `npx wrangler dev` voor controles van statische routes, 404, sitemap en de API in de lokale Worker. De tests in `test/worker.test.mjs` simuleren Turnstile en aflevering zonder persoonsgegevens te versturen.
+
+De workflow `Website controleren` gebruikt alleen leesrechten. Bij een push naar `main` en bij pull requests controleert deze de installatie, de tests, de build, een proefrun van Wrangler en de statische routes van de lokale Worker. De productiebuild is zeven dagen beschikbaar als GitHub Actions-artefact. Bij een push controleert Lighthouse de homepage op mobiel en desktop. Deze workflow publiceert niets.
+
+Test de lokale Worker ook handmatig met `npx wrangler dev --local --ip 127.0.0.1 --port 8790` en in een tweede terminal `node test/routes.worker.mjs`. De test verwacht het formulier in de standaard uitgeschakelde stand.
 
 ## Projectstructuur
 

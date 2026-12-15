@@ -24,8 +24,8 @@ function brandMark() {
 
 function logo(){
   return link('/',brand.logo?h('img',{src:brand.logo,alt:'YCAP Finance'}):[
-    brandMark(), h('span',{className:'wordmark'},'YCAP',h('small',null,'FINANCE'))
-  ],'word',{'aria-label':'YCAP Finance — Home'})
+    brandMark(), h('span',{className:'wordmark'},'YCAP ',h('small',null,'FINANCE'))
+  ],'word')
 }
 
 function label(text) {return h('div',{className:'overline'},text)}
