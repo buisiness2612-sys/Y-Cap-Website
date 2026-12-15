@@ -1,0 +1,69 @@
+name: Website controleren
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  controleren:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    env:
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Eerste afhankelijkheden vastleggen
+        if: github.event_name == 'push' && hashFiles('package-lock.json') == ''
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node --input-type=module <<'JS'
+          import fs from 'node:fs'
+          const data = JSON.parse(fs.readFileSync('package-lock.json','utf8'))
+          for (const [path, entry] of Object.entries(data.packages)) {
+            if (path && !entry.resolved?.startsWith('https://registry.npmjs.org/')) throw Error('Onverwacht register')
+            console.log('npm-package ' + JSON.stringify([path, entry]))
+          }
+          JS
+      - run: npm ci --no-fund --no-audit
+      - run: npm test
+      - run: npm run build
+      - run: npx wrangler deploy --dry-run
+      - name: Productiebestanden bewaren
+        uses: actions/upload-artifact@v4
+        with:
+          name: ycap-production
+          path: |
+            dist/
+            package-lock.json
+          retention-days: 7
+          if-no-files-found: error
+      - run: npx playwright install chromium --only-shell
+      - run: npm run test:browser
+      - name: Lighthouse op lokale preview
+        if: success() && github.event_name == 'push'
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort &
+          PREVIEW_PID=$!
+          trap 'kill "$PREVIEW_PID" 2>/dev/null || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:4173/ -o /dev/null
+          for device in mobile desktop; do
+            args=()
+            if [ "$device" = desktop ]; then args+=(--preset=desktop); fi
+            npx --yes lighthouse@12 http://127.0.0.1:4173/ "${args[@]}" --chrome-flags="--headless" --quiet --output=json --output-path=./report.json
+            node -e "const r=require('./report.json'); for(const c of Object.values(r.categories)) console.log('$device', c.title, Math.round(c.score*100)); for(const a of Object.values(r.audits)) if(a.score!==null && a.score<0.9 && a.scoreDisplayMode==='binary') console.log(a.title, a.details?.items?.[0]?.node?.selector ?? '')"
+          done
